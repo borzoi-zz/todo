@@ -66,6 +66,11 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .ab.on{background:var(--act);border-color:var(--act);color:#fff}
 .x.on{color:var(--act)}
 .sub input.act{-webkit-text-fill-color:var(--act)}
+.dp{position:relative;display:flex;align-items:center;flex:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer}
+.dp input{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;padding:0;cursor:pointer}
+.dp:focus-within{outline:2px solid var(--acc)}
+.dr.wrap{flex-wrap:wrap}
+.dr button{white-space:nowrap}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .foot{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:11px;color:var(--mut)}
 .foot button{font-size:12px;padding:3px 9px}
@@ -78,10 +83,11 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
   <form class="bar" id="add">
     <input type="text" id="nt" placeholder="親 子1 子2 …（スペースで子タスク）" autocomplete="off">
     <select id="np"><option value="2">中</option><option value="3">高</option><option value="1">低</option></select>
+    <label class="dp" title="期日"><span id="ndl">📅</span><input type="date" id="nd" aria-label="期日"></label>
     <button class="pri">追加</button>
   </form>
   <div class="tools">
-    <button data-f="open" class="on">未完了</button><button data-f="done">完了</button><button data-f="all">全て</button>
+    <button data-f="open" class="on">未完了</button><button data-f="plan">予定</button><button data-f="done">完了</button><button data-f="all">全て</button>
     <span class="sp"></span>
     <button data-s="pri" class="on">優先度順</button><button data-s="new">新しい順</button>
     <span>列</span><button data-c="1" class="on">1</button><button data-c="2">2</button><button data-c="3">3</button>
@@ -264,20 +270,40 @@ function autoDone(t){
 }
 function prog(t){var s=t.subtasks||[];return s.length?s.filter(function(x){return x.done}).length+'/'+s.length:''}
 
+// ---- 期日 ----
+// 期日（YYYY-MM-DD）が明日以降の未完了タスクは「予定」に入り、当日になると「未完了」に出る
+var shownDay='';
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function validDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null}
+function planned(t){return !t.done&&!!t.date&&t.date>today()}
+function dateLabel(v){
+  if(v===today())return '今日';
+  var p=v.split('-');return (p[0]===today().slice(0,4)?'':p[0]+'/')+(+p[1])+'/'+(+p[2]);
+}
+function openPicker(){try{this.showPicker()}catch(e){}}
+function checkDay(){if(shownDay!==today())render()}
+
 // ---- render ----
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function render(){
   var arr=Object.keys(S.tasks).map(function(k){return S.tasks[k]});
-  var total=arr.length, nopen=arr.filter(function(t){return !t.done}).length;
-  arr=arr.filter(function(t){return filter==='all'||(filter==='done')===!!t.done});
+  var total=arr.length, nplan=arr.filter(planned).length, nopen=arr.filter(function(t){return !t.done}).length-nplan;
+  arr=arr.filter(function(t){
+    if(filter==='all')return true;
+    if(filter==='done')return !!t.done;
+    return !t.done&&planned(t)===(filter==='plan');
+  });
   arr.sort(function(a,b){
+    if(filter==='plan'&&a.date!==b.date)return a.date<b.date?-1:1;
     if(sort==='pri'&&!a.done&&!b.done&&(b.priority||2)!==(a.priority||2))return (b.priority||2)-(a.priority||2);
     return (b.createdAt||0)-(a.createdAt||0);
   });
   $('#cnt').textContent='未完了 '+nopen+' / 全 '+total;
+  $('[data-f="plan"]').textContent=nplan?'予定 '+nplan:'予定';
   var L=$('#list');
   var ae=document.activeElement;
-  if(ae&&L.contains(ae)&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'&&ae.type==='text')&&ae.dataset.keep){return}
+  if(ae&&L.contains(ae)&&ae.dataset.keep)return;
+  shownDay=today();
   L.textContent='';
   if(!arr.length){L.appendChild(el('div','empty',total?'該当するタスクはありません':'タスクを追加しましょう'));return}
   arr.forEach(function(t){L.appendChild(rowEl(t))});
@@ -299,7 +325,7 @@ function rowEl(t){
     e.preventDefault();t.hold=!t.hold;if(t.hold)t.active=false;save(t);
   };
   title.appendChild(tt);
-  var meta=el('div','meta',t.note?'📝':'');
+  var meta=el('div','meta',[t.date&&!t.done?'📅'+dateLabel(t.date):'',t.note?'📝':''].filter(Boolean).join(' '));
   // 編集ボタン: サブタスクを表示している間は1つめのサブタスクの左、それ以外はタスク行の右端
   var hasSubs=openId!==t.id&&(t.subtasks||[]).length>0;
   function toggleEdit(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();openId=openId===t.id?null:t.id;render()}
@@ -330,7 +356,7 @@ function rowEl(t){
     var d=el('div','det');
     var ti=el('input');ti.type='text';ti.value=t.title;ti.dataset.keep=1;
     ti.onchange=function(){if(ti.value.trim()){t.title=ti.value.trim();save(t)}};
-    var pr=el('div','dr');
+    var pr=el('div','dr wrap');
     var sel=el('select');[[3,'高'],[2,'中'],[1,'低']].forEach(function(o){var op=el('option',null,'優先度: '+o[1]);op.value=o[0];sel.appendChild(op)});
     sel.value=t.priority||2;sel.onchange=function(){t.priority=+sel.value;save(t)};
     var del=el('button',null,'削除');del.style.marginLeft='auto';
@@ -342,7 +368,14 @@ function rowEl(t){
     pr.append(sel,ab,hb,del);
     var ta=el('textarea');ta.placeholder='メモ';ta.value=t.note||'';ta.dataset.keep=1;
     ta.onchange=function(){t.note=ta.value;save(t)};
-    d.append(ti,pr,ta);
+    var dw=el('div','dr'),di=el('input'),dch=false;
+    di.type='date';di.value=t.date||'';di.dataset.keep=1;di.setAttribute('aria-label','期日');di.onclick=openPicker;
+    // 入力中に画面が作り直されないよう、一覧への反映は入力欄を離れてから行う
+    di.onchange=function(){t.date=validDate(di.value);dch=true;save(t)};
+    di.onblur=function(){if(dch){dch=false;setTimeout(render,250)}};
+    dw.append(el('span','meta','期日'),di);
+    if(t.date){var dx=el('button',null,'期日を消す');dx.onclick=function(){t.date=null;save(t)};dw.appendChild(dx)}
+    d.append(ti,pr,dw,ta);
     (t.subtasks||[]).forEach(function(s,i){
       var sr=el('div','sub'+(s.done?' d':''));
       var c=el('input');c.type='checkbox';c.checked=!!s.done;
@@ -376,9 +409,11 @@ $('#add').onsubmit=function(e){
   var v=$('#nt').value.trim();if(!v)return;
   // 「親タスク 子タスク1 子タスク2」のようにスペース（半角・全角）で区切ると、2つ目以降はサブタスクになる
   var parts=v.split(/[ 　\t]+/).filter(Boolean);
-  save({id:uid(),title:parts[0],done:false,priority:+$('#np').value,note:'',subtasks:parts.slice(1).map(function(x){return{text:x,done:false}}),createdAt:Date.now(),doneAt:null});
-  $('#nt').value='';
+  save({id:uid(),title:parts[0],done:false,priority:+$('#np').value,note:'',subtasks:parts.slice(1).map(function(x){return{text:x,done:false}}),date:validDate($('#nd').value),createdAt:Date.now(),doneAt:null});
+  $('#nt').value='';$('#nd').value='';newDate();
 };
+function newDate(){var v=validDate($('#nd').value);$('#ndl').textContent=v?dateLabel(v):'📅'}
+$('#nd').onchange=newDate;$('#nd').onclick=openPicker;
 document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(function(x){x.classList.toggle('on',x===b)});render()}});
 document.querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){sort=b.dataset.s;document.querySelectorAll('[data-s]').forEach(function(x){x.classList.toggle('on',x===b)});render()}});
 $('#sy').onclick=function(){if(clientId()&&token())sync();else login()};
@@ -416,7 +451,7 @@ $('#bi').onclick=function(){
     if(!t||typeof t.title!=='string'||!t.title.trim())return;
     save({id:String(t.id||uid()),title:t.title,done:!!t.done,priority:[1,2,3].indexOf(+t.priority)>=0?+t.priority:2,note:typeof t.note==='string'?t.note:'',
       subtasks:Array.isArray(t.subtasks)?t.subtasks.filter(function(s){return s&&typeof s.text==='string'}).map(function(s){return{text:s.text,done:!!s.done,active:!!s.active,hold:!!s.hold}}):[],
-      active:!!t.active,hold:!!t.hold,createdAt:+t.createdAt||Date.now(),doneAt:t.doneAt||null});
+      active:!!t.active,hold:!!t.hold,date:validDate(t.date),createdAt:+t.createdAt||Date.now(),doneAt:t.doneAt||null});
     n++;
   });
   bm(n+'件を読み込みました');
@@ -444,9 +479,9 @@ function init(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if(!errText)sync();
-  setInterval(function(){if(!document.hidden)sync()},60000);
+  setInterval(function(){if(!document.hidden){checkDay();sync()}},60000);
   // 画面に戻ったとき・電波が戻ったとき・画面を離れるときに同期する
-  document.addEventListener('visibilitychange',function(){if(!document.hidden||S.dirty)sync()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkDay();if(!document.hidden||S.dirty)sync()});
   window.addEventListener('online',sync);
   window.addEventListener('offline',status);
 }
@@ -454,6 +489,9 @@ function init(){
 // クリック先の操作（チェック・別TODOを開く等）が終わってから閉じ、その間に開く行が変わっていたら何もしない
 document.addEventListener('click',function(e){
   if(!openId)return;
+  // 日付欄はフォーカスが残ることがあるので、別の場所を押した時点で一覧の更新を許可する（値は保存済み）
+  var ae=document.activeElement;
+  if(ae&&ae!==e.target&&ae.type==='date')delete ae.dataset.keep;
   if(e.target.closest&&e.target.closest('.row.open'))return;
   var was=openId;
   setTimeout(function(){
