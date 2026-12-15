@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TODO</title>
+<meta name="theme-color" content="#2f6fed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--fg:#1d1d1b;--mut:#77756f;--line:#e4e2dc;--acc:#2f6fed;--h:#e5484d;--m:#f5a524;--l:#4c9f70}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--fg:#ecebe6;--mut:#8f8d86;--line:#32312e;--acc:#6b97ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif}
+#app{max-width:760px;margin:0 auto;padding:10px}
+.bar{display:flex;gap:6px;margin-bottom:8px}
+.bar input[type=text]{flex:1;min-width:0}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button{cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.tools{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap;color:var(--mut);font-size:12px}
+.tools button{padding:3px 9px;border-radius:99px}
+.tools button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tools .sp{flex:1}
+.list{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{border-bottom:1px solid var(--line);border-left:4px solid transparent}
+.row:last-child{border-bottom:0}
+.row.p3{border-left-color:var(--h)}.row.p2{border-left-color:var(--m)}.row.p1{border-left-color:var(--l)}
+.head{display:flex;align-items:center;gap:8px;padding:7px 8px;cursor:pointer;min-height:36px}
+.head input[type=checkbox]{width:18px;height:18px;margin:0;flex:none}
+.t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.done .t{text-decoration:line-through;color:var(--mut)}
+.done{opacity:.6}
+.meta{color:var(--mut);font-size:12px;flex:none}
+.det{padding:4px 10px 10px 38px;display:none;gap:6px;flex-direction:column}
+.open .det{display:flex}
+.det textarea{width:100%;min-height:54px;resize:vertical}
+.sub{display:flex;align-items:center;gap:6px}
+.sub input[type=text]{flex:1;min-width:0;border-color:transparent;background:transparent;padding:3px 4px}
+.sub.d input[type=text]{text-decoration:line-through;color:var(--mut)}
+.x{border:0;background:none;color:var(--mut);padding:2px 6px}
+.dr{display:flex;gap:6px;align-items:center}
+.subs{padding:0 10px 6px 8px;display:flex;flex-direction:column;gap:1px}
+.row.hs .head{min-height:0;padding-bottom:1px}
+.ss .eb{width:18px;text-align:center;padding:0;cursor:pointer}
+.ss{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);min-height:22px;cursor:pointer}
+.ss input{width:15px;height:15px;margin:0;flex:none}
+.ss span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss.d span{text-decoration:line-through;opacity:.7}
+.list.grid{display:grid;gap:8px;align-items:start;background:none;border:0;overflow:visible}
+.list.grid .row{background:var(--card);border:1px solid var(--line);border-left:4px solid transparent;border-radius:8px;overflow:hidden}
+.list.grid .row.p3{border-left-color:var(--h)}.list.grid .row.p2{border-left-color:var(--m)}.list.grid .row.p1{border-left-color:var(--l)}
+.list.grid .empty{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:8px}
+:root{--act:#d92d20}
+@media(prefers-color-scheme:dark){:root{--act:#ff6b61}}
+.tt{cursor:pointer}
+.tt.act,.ss span.act,.sub input.act{color:var(--act);font-weight:600}
+.ss span{cursor:pointer}
+.head{align-items:center}
+.eb{border:0;background:none;color:var(--mut);padding:0 4px;font-size:14px;line-height:1.2;flex:none}
+.ss.hold,.sub input.hold{opacity:.5}
+.row.hold{opacity:.5}
+.row.hold .tt{color:var(--mut)}
+.hb.on{background:var(--mut);border-color:var(--mut);color:var(--bg)}
+.ab.on{background:var(--act);border-color:var(--act);color:#fff}
+.x.on{color:var(--act)}
+.sub input.act{-webkit-text-fill-color:var(--act)}
+.empty{padding:24px;text-align:center;color:var(--mut)}
+.foot{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:11px;color:var(--mut)}
+.foot button{font-size:12px;padding:3px 9px}
+#st{flex:1;text-align:left}
+@media(max-width:520px){#app{padding:6px}.head{min-height:42px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <form class="bar" id="add">
+    <input type="text" id="nt" placeholder="親 子1 子2 …（スペースで子タスク）" autocomplete="off">
+    <select id="np"><option value="2">中</option><option value="3">高</option><option value="1">低</option></select>
+    <button class="pri">追加</button>
+  </form>
+  <div class="tools">
+    <button data-f="open" class="on">未完了</button><button data-f="done">完了</button><button data-f="all">全て</button>
+    <span class="sp"></span>
+    <button data-s="pri" class="on">優先度順</button><button data-s="new">新しい順</button>
+    <span>列</span><button data-c="1" class="on">1</button><button data-c="2">2</button><button data-c="3">3</button>
+    <span id="cnt"></span>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="foot"><span id="st">読み込み中…</span><button id="sy">今すぐ同期</button><button id="cf">設定</button><button id="bk">バックアップ</button></div>
+  <div id="cp" style="display:none;margin-top:8px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--mut)">
+    <div>GoogleのクライアントID</div>
+    <input type="text" id="cid" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;margin-top:4px">
+    <div class="dr" style="margin-top:6px;flex-wrap:wrap"><button id="cs" class="pri">保存</button><button id="lo">ログアウト</button><span id="cm"></span></div>
+    <div style="margin-top:8px;overflow-wrap:anywhere">Googleに登録する「承認済みのリダイレクトURI」: <span id="ru" style="color:var(--fg);user-select:all"></span></div>
+  </div>
+  <div id="bp" style="display:none;margin-top:8px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:8px">
+    <div style="font-size:12px;color:var(--mut);margin-bottom:6px">書き出し: 「JSONを表示」→「コピー」して保存。読み込み: JSONを貼り付けるかファイルを選び「読み込み」（同じIDのタスクは上書き、他は残ります）</div>
+    <textarea id="bt" style="width:100%;min-height:90px;font-size:12px" placeholder="ここにJSON"></textarea>
+    <div class="dr" style="margin-top:6px;flex-wrap:wrap">
+      <button id="bx">JSONを表示</button><button id="bc">コピー</button>
+      <input type="file" id="bf" accept=".json,application/json" style="max-width:200px">
+      <button id="bi" class="pri">読み込み</button><span id="bm" style="font-size:12px;color:var(--mut)"></span>
+    </div>
+    <div class="dr" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap">
+      <button id="da" style="color:var(--act);border-color:var(--act)">全てのタスクを削除</button>
+      <span id="dc" style="display:none;font-size:12px"><span id="dn" style="color:var(--act)"></span>
+        <button id="dy" style="background:var(--act);border-color:var(--act);color:#fff">削除する</button>
+        <button id="dx">キャンセル</button></span>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+var filter='open', sort='pri', openId=null, cols=1;
+try{cols=Math.min(3,Math.max(1,+localStorage.getItem('todo_cols')||1))}catch(e){}
+function applyCols(){
+  var L=$('#list');
+  L.classList.toggle('grid',cols>1);
+  L.style.gridTemplateColumns=cols>1?'repeat('+cols+',minmax(0,1fr))':'';
+  $('#app').style.maxWidth=[760,1100,1500][cols-1]+'px';
+  document.querySelectorAll('[data-c]').forEach(function(x){x.classList.toggle('on',+x.dataset.c===cols)});
+}
+var $=function(s){return document.querySelector(s)};
+// クライアントIDをここに書いておくと、端末ごとの入力が不要になる（公開されても問題ない値）
+var DEFAULT_CLIENT_ID='';
+var SCOPE='https://www.googleapis.com/auth/drive.appdata', FILE_NAME='todo.json';
+var KEY='todo_state_v2', CIDK='todo_client_id', TOK='todo_token', STK='todo_oauth_state';
+var API='https://www.googleapis.com/drive/v3/files', UP='https://www.googleapis.com/upload/drive/v3/files';
+// tasks: IDごとのタスク, deleted: 削除の記録, dirty: 未同期の変更あり, lastMod: 最後に取り込んだDriveファイルの更新時刻
+var S={tasks:{},deleted:{},dirty:false,lastMod:null,lastSync:0};
+var busy=false, again=false, tm=null, ver=0, errText='', saveFailed=false;
+
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function put(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);return true}catch(e){return false}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function persist(){saveFailed=!put(KEY,JSON.stringify(S))}
+function loadLocal(){
+  try{var o=JSON.parse(get(KEY)||'null');if(o){S.tasks=o.tasks||{};S.deleted=o.deleted||{};S.dirty=!!o.dirty;S.lastMod=o.lastMod||null;S.lastSync=o.lastSync||0}}catch(e){}
+}
+function clientId(){return (get(CIDK)||DEFAULT_CLIENT_ID).trim()}
+function redirectUri(){return location.origin+location.pathname.replace(/index\.html$/,'')}
+
+// ---- ログイン（ページごとGoogleへ移動して戻る方式） ----
+function token(){
+  try{var t=JSON.parse(get(TOK)||'null');if(t&&t.exp>Date.now())return t.v}catch(e){}
+  return null;
+}
+function login(){
+  if(!clientId()){openSettings();return}
+  if(navigator.onLine===false){status();return}
+  var st=uid()+uid();
+  if(!put(STK,st)){errText='この端末に保存できないため、ログインできません';status();return}
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:clientId(),redirect_uri:redirectUri(),response_type:'token',scope:SCOPE,state:st,include_granted_scopes:'true'});
+}
+function finishLogin(){
+  var p=new URLSearchParams(location.hash.slice(1));
+  if(!p.get('state'))return;
+  var ok=p.get('state')===get(STK);put(STK,null);
+  history.replaceState(null,'',location.pathname);
+  if(ok&&p.get('access_token'))put(TOK,JSON.stringify({v:p.get('access_token'),exp:Date.now()+((+p.get('expires_in')||3600)-60)*1000}));
+  else errText='ログインできませんでした'+(p.get('error')?'（'+p.get('error')+'）':'');
+}
+
+// ---- 状態表示 ----
+function hhmm(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function status(){
+  var s,w=S.dirty?'（未同期の変更あり）':'';
+  if(saveFailed)s='この端末に保存できませんでした。バックアップを取ってください';
+  else if(busy)s='同期中…';
+  else if(navigator.onLine===false)s='オフライン。操作はこの端末に保存されます'+w;
+  else if(!clientId())s='この端末のみに保存中。同期するには「設定」を開いてください';
+  else if(errText)s='同期エラー: '+errText+w;
+  else if(!token())s='同期するには「ログインして同期」を押してください'+w;
+  else if(S.dirty)s='未同期の変更あり';
+  else s=S.lastSync?'Googleドライブと同期済み '+hhmm(S.lastSync):'未同期';
+  $('#st').textContent=s;
+  $('#sy').textContent=clientId()&&!token()?'ログインして同期':'今すぐ同期';
+}
+
+// ---- Googleドライブ（アプリ専用領域の todo.json を上書き） ----
+async function api(url,opt){
+  opt=opt||{};
+  opt.headers=Object.assign({Authorization:'Bearer '+token()},opt.headers);
+  var c=new AbortController(),k=setTimeout(function(){c.abort()},20000);opt.signal=c.signal;
+  try{
+    var r=await fetch(url,opt);
+    if(r.status===401){put(TOK,null);throw {login:true}}
+    if(!r.ok){var m='';try{m=(await r.json()).error.message}catch(e){}throw {message:'Drive '+r.status+' '+m.slice(0,100)}}
+    return await r.json();
+  }finally{clearTimeout(k)}
+}
+async function findFile(){
+  var j=await api(API+'?'+new URLSearchParams({spaces:'appDataFolder',q:"name='"+FILE_NAME+"'",orderBy:'createdTime',fields:'files(id,modifiedTime)'}));
+  return j.files||[];
+}
+async function download(id){
+  var j=await api(API+'/'+id+'?alt=media');
+  if(!j||j.app!=='todo'||!j.tasks)throw {message:'Driveのファイルを読み取れませんでした'};
+  return j;
+}
+function upload(id,body){
+  var json=JSON.stringify(body);
+  if(id)return api(UP+'/'+id+'?uploadType=media&fields=id,modifiedTime',{method:'PATCH',headers:{'Content-Type':'application/json'},body:json});
+  var b='todo'+uid();
+  return api(UP+'?uploadType=multipart&fields=id,modifiedTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},
+    body:'--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:FILE_NAME,parents:['appDataFolder']})+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+json+'\r\n--'+b+'--'});
+}
+// Drive側の内容を取り込む。手元にDriveより新しい内容が残っていれば true を返す
+function merge(rem){
+  var rt={},rd=rem.deleted||{};
+  (Array.isArray(rem.tasks)?rem.tasks:Object.values(rem.tasks)).forEach(function(t){if(t&&t.id)rt[t.id]=t});
+  Object.keys(rd).forEach(function(id){
+    var l=S.tasks[id];
+    if(!l||rd[id]>(l.updatedAt||0)){delete S.tasks[id];S.deleted[id]=Math.max(S.deleted[id]||0,rd[id])}
+  });
+  Object.keys(rt).forEach(function(id){
+    var t=rt[id],l=S.tasks[id];
+    if(S.deleted[id]&&S.deleted[id]>=(t.updatedAt||0))return;
+    if(!l||(t.updatedAt||0)>(l.updatedAt||0)){S.tasks[id]=t;delete S.deleted[id]}
+  });
+  return Object.keys(S.tasks).some(function(id){return !rt[id]||(S.tasks[id].updatedAt||0)>(rt[id].updatedAt||0)})
+    ||Object.keys(S.deleted).some(function(id){return !(rd[id]>=S.deleted[id])});
+}
+async function sync(){
+  if(busy){again=true;return}
+  if(!clientId()||!token()||navigator.onLine===false){status();return}
+  busy=true;errText='';status();
+  try{
+    var f=(await findFile())[0];
+    if(f&&f.modifiedTime!==S.lastMod){
+      var ahead=merge(await download(f.id));
+      S.lastMod=f.modifiedTime;if(ahead)S.dirty=true;
+      persist();render();
+    }
+    if(S.dirty||(!f&&Object.keys(S.tasks).length)){
+      var v=ver;
+      var res=await upload(f&&f.id,{app:'todo',version:2,updatedAt:Date.now(),tasks:Object.values(S.tasks),deleted:S.deleted});
+      S.lastMod=res.modifiedTime||null;
+      if(ver===v)S.dirty=false;
+    }
+    S.lastSync=Date.now();
+  }catch(e){
+    if(!(e&&e.login))errText=e instanceof TypeError||(e&&e.name==='AbortError')?'通信できませんでした。後で自動的に再試行します':(e&&e.message)||String(e);
+  }
+  busy=false;persist();status();
+  if(again){again=false;schedule(500)}
+}
+// 同じファイルを上書きするので、保存は最後の変更から5秒後に行う
+function schedule(ms){clearTimeout(tm);tm=setTimeout(sync,ms==null?5000:ms)}
+
+// ---- model ----
+function touch(){ver++;S.dirty=true;persist();status();schedule()}
+function save(t){t.updatedAt=Date.now();S.tasks[t.id]=t;delete S.deleted[t.id];touch();render()}
+function remove(id){delete S.tasks[id];S.deleted[id]=Date.now();if(openId===id)openId=null;touch();render()}
+// 全ての子タスクが完了したら親タスクも完了にする
+function autoDone(t){
+  var s=t.subtasks||[];
+  if(!s.length)return;
+  var all=s.every(function(x){return x.done});
+  if(all&&!t.done){t.done=true;t.doneAt=Date.now();t.active=false}
+  else if(!all&&t.done){t.done=false;t.doneAt=null}
+}
+function prog(t){var s=t.subtasks||[];return s.length?s.filter(function(x){return x.done}).length+'/'+s.length:''}
+
+// ---- render ----
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function render(){
+  var arr=Object.keys(S.tasks).map(function(k){return S.tasks[k]});
+  var total=arr.length, nopen=arr.filter(function(t){return !t.done}).length;
+  arr=arr.filter(function(t){return filter==='all'||(filter==='done')===!!t.done});
+  arr.sort(function(a,b){
+    if(sort==='pri'&&!a.done&&!b.done&&(b.priority||2)!==(a.priority||2))return (b.priority||2)-(a.priority||2);
+    return (b.createdAt||0)-(a.createdAt||0);
+  });
+  $('#cnt').textContent='未完了 '+nopen+' / 全 '+total;
+  var L=$('#list');
+  var ae=document.activeElement;
+  if(ae&&L.contains(ae)&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'&&ae.type==='text')&&ae.dataset.keep){return}
+  L.textContent='';
+  if(!arr.length){L.appendChild(el('div','empty',total?'該当するタスクはありません':'タスクを追加しましょう'));return}
+  arr.forEach(function(t){L.appendChild(rowEl(t))});
+}
+function rowEl(t){
+  var r=el('div','row p'+(t.priority||2)+(t.done?' done':'')+(openId===t.id?' open':''));
+  var h=el('div','head');
+  var cb=el('input');cb.type='checkbox';cb.checked=!!t.done;
+  cb.onclick=function(e){e.stopPropagation()};
+  cb.onchange=function(){t.done=cb.checked;t.doneAt=t.done?Date.now():null;if(t.done)t.active=false;save(t)};
+  // タスク名をクリックすると赤字（作業中）の切り替え。名前以外の部分は編集画面の開閉
+  var title=el('div','t');
+  var tt=el('span','tt'+(t.active&&!t.done&&!t.hold?' act':''),t.hold?'（'+t.title+'）':t.title);
+  tt.onclick=function(e){e.stopPropagation();t.active=!t.active;if(t.active)t.hold=false;save(t)};
+  // 右クリックで保留の切り替え（入力欄・ボタン上は通常のメニューのまま）
+  if(t.hold)r.classList.add('hold');
+  r.oncontextmenu=function(e){
+    if(e.target.closest&&e.target.closest('input,textarea,select,button'))return;
+    e.preventDefault();t.hold=!t.hold;if(t.hold)t.active=false;save(t);
+  };
+  title.appendChild(tt);
+  var meta=el('div','meta',t.note?'📝':'');
+  // 編集ボタン: サブタスクを表示している間は1つめのサブタスクの左、それ以外はタスク行の右端
+  var hasSubs=openId!==t.id&&(t.subtasks||[]).length>0;
+  function toggleEdit(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();openId=openId===t.id?null:t.id;render()}
+  function mkEb(){var b=el('button','eb','✎');b.title='編集';b.onclick=function(e){e.stopPropagation();toggleEdit()};return b}
+  h.append(cb,title,meta);
+  if(!hasSubs)h.appendChild(mkEb());
+  if(hasSubs)r.classList.add('hs');
+  h.onclick=function(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();openId=openId===t.id?null:t.id;render()};
+  r.appendChild(h);
+  if(openId!==t.id&&(t.subtasks||[]).length){
+    var sl=el('div','subs');
+    t.subtasks.forEach(function(s,idx){
+      // 親が保留なら子も保留表示（行全体が薄くなる）。子単独の保留は、その子だけ薄くする
+      var sHeld=!!(t.hold||s.hold);
+      var sr=el('div','ss'+(s.done?' d':'')+(s.hold&&!t.hold?' hold':''));
+      sr.oncontextmenu=function(e){e.preventDefault();e.stopPropagation();s.hold=!s.hold;if(s.hold)s.active=false;save(t)};
+      var lead=idx===0?mkEb():el('span','eb');
+      if(idx>0)lead.style.visibility='hidden';
+      var c=el('input');c.type='checkbox';c.checked=!!s.done;
+      c.onchange=function(){s.done=c.checked;if(s.done)s.active=false;autoDone(t);save(t)};
+      var sp=el('span',s.active&&!s.done&&!sHeld?'act':'',sHeld?'（'+s.text+'）':s.text);
+      sp.onclick=function(e){e.stopPropagation();s.active=!s.active;if(s.active)s.hold=false;save(t)};
+      sr.append(lead,c,sp);sl.appendChild(sr);
+    });
+    r.appendChild(sl);
+  }
+  if(openId===t.id){
+    var d=el('div','det');
+    var ti=el('input');ti.type='text';ti.value=t.title;ti.dataset.keep=1;
+    ti.onchange=function(){if(ti.value.trim()){t.title=ti.value.trim();save(t)}};
+    var pr=el('div','dr');
+    var sel=el('select');[[3,'高'],[2,'中'],[1,'低']].forEach(function(o){var op=el('option',null,'優先度: '+o[1]);op.value=o[0];sel.appendChild(op)});
+    sel.value=t.priority||2;sel.onchange=function(){t.priority=+sel.value;save(t)};
+    var del=el('button',null,'削除');del.style.marginLeft='auto';
+    del.onclick=function(){remove(t.id)};
+    var ab=el('button',t.active?'ab on':'ab',t.active?'作業中 ✓':'作業中にする');
+    ab.onclick=function(){t.active=!t.active;if(t.active)t.hold=false;save(t)};
+    var hb=el('button',t.hold?'hb on':'hb',t.hold?'保留中 ✓':'保留にする');
+    hb.onclick=function(){t.hold=!t.hold;if(t.hold)t.active=false;save(t)};
+    pr.append(sel,ab,hb,del);
+    var ta=el('textarea');ta.placeholder='メモ';ta.value=t.note||'';ta.dataset.keep=1;
+    ta.onchange=function(){t.note=ta.value;save(t)};
+    d.append(ti,pr,ta);
+    (t.subtasks||[]).forEach(function(s,i){
+      var sr=el('div','sub'+(s.done?' d':''));
+      var c=el('input');c.type='checkbox';c.checked=!!s.done;
+      c.onchange=function(){s.done=c.checked;if(s.done)s.active=false;autoDone(t);save(t)};
+      var si=el('input');si.type='text';si.value=s.text;si.dataset.keep=1;
+      if(s.active&&!s.done)si.classList.add('act');
+      si.onchange=function(){s.text=si.value;save(t)};
+      var sa=el('button','x'+(s.active?' on':''),'●');sa.title='作業中の切り替え';
+      sa.onclick=function(){s.active=!s.active;save(t)};
+      if(s.hold)si.classList.add('hold');
+      var sh=el('button','x'+(s.hold?' on':''),'⏸');sh.title='保留の切り替え';
+      sh.onclick=function(){s.hold=!s.hold;if(s.hold)s.active=false;save(t)};
+      var x=el('button','x','×');x.onclick=function(){t.subtasks.splice(i,1);autoDone(t);save(t)};
+      sr.append(c,si,sa,sh,x);d.appendChild(sr);
+    });
+    var an=el('input');an.type='text';an.placeholder='＋ サブタスクを追加（Enter）';an.dataset.keep=1;
+    an.onkeydown=function(e){if(e.key==='Enter'&&!e.isComposing&&an.value.trim()){(t.subtasks=t.subtasks||[]).push({text:an.value.trim(),done:false});an.dataset.keep='';autoDone(t);save(t);setTimeout(function(){var q=document.querySelector('.row.open .det>input[placeholder^="＋"]');q&&q.focus()},0)}};
+    d.appendChild(an);
+    r.appendChild(d);
+    // 編集画面の余白（入力欄以外の部分）をクリックしたら閉じる
+    r.onclick=function(e){
+      if(e.target===r||e.target===d){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();openId=null;render()}
+    };
+  }
+  return r;
+}
+
+// ---- events ----
+$('#add').onsubmit=function(e){
+  e.preventDefault();
+  var v=$('#nt').value.trim();if(!v)return;
+  // 「親タスク 子タスク1 子タスク2」のようにスペース（半角・全角）で区切ると、2つ目以降はサブタスクになる
+  var parts=v.split(/[ 　\t]+/).filter(Boolean);
+  save({id:uid(),title:parts[0],done:false,priority:+$('#np').value,note:'',subtasks:parts.slice(1).map(function(x){return{text:x,done:false}}),createdAt:Date.now(),doneAt:null});
+  $('#nt').value='';
+};
+document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(function(x){x.classList.toggle('on',x===b)});render()}});
+document.querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){sort=b.dataset.s;document.querySelectorAll('[data-s]').forEach(function(x){x.classList.toggle('on',x===b)});render()}});
+$('#sy').onclick=function(){if(clientId()&&token())sync();else login()};
+function openSettings(){$('#cid').value=clientId();$('#ru').textContent=redirectUri();$('#cp').style.display='block'}
+$('#cf').onclick=function(){if($('#cp').style.display==='block')$('#cp').style.display='none';else openSettings()};
+$('#cs').onclick=function(){
+  put(CIDK,$('#cid').value.trim()||null);put(TOK,null);errText='';
+  $('#cm').textContent='保存しました';status();
+};
+$('#lo').onclick=function(){put(TOK,null);$('#cm').textContent='ログアウトしました（タスクはこの端末に残ります）';status()};
+
+// ---- backup ----
+function bm(t){$('#bm').textContent=t}
+$('#bk').onclick=function(){var p=$('#bp');p.style.display=p.style.display==='none'?'block':'none'};
+$('#bx').onclick=function(){
+  $('#bt').value=JSON.stringify({app:'todo',version:1,exportedAt:new Date().toISOString(),tasks:Object.keys(S.tasks).map(function(k){return S.tasks[k]})},null,1);
+  bm(Object.keys(S.tasks).length+'件を表示しました');
+};
+$('#bc').onclick=function(){
+  var ta=$('#bt');if(!ta.value)$('#bx').onclick();
+  try{navigator.clipboard.writeText(ta.value).then(function(){bm('コピーしました')},function(){ta.select();bm('選択しました。手動でコピーしてください')})}
+  catch(e){ta.select();bm('選択しました。手動でコピーしてください')}
+};
+$('#bf').onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){$('#bt').value=String(r.result);bm('ファイルを読み込みました。「読み込み」を押してください')};r.readAsText(f);
+};
+$('#bi').onclick=function(){
+  var data;
+  try{data=JSON.parse($('#bt').value)}catch(e){bm('JSONの形式が正しくありません');return}
+  var arr=Array.isArray(data)?data:data&&data.tasks;
+  if(!Array.isArray(arr)){bm('tasksが見つかりません');return}
+  var n=0;
+  arr.forEach(function(t){
+    if(!t||typeof t.title!=='string'||!t.title.trim())return;
+    save({id:String(t.id||uid()),title:t.title,done:!!t.done,priority:[1,2,3].indexOf(+t.priority)>=0?+t.priority:2,note:typeof t.note==='string'?t.note:'',
+      subtasks:Array.isArray(t.subtasks)?t.subtasks.filter(function(s){return s&&typeof s.text==='string'}).map(function(s){return{text:s.text,done:!!s.done,active:!!s.active,hold:!!s.hold}}):[],
+      active:!!t.active,hold:!!t.hold,createdAt:+t.createdAt||Date.now(),doneAt:t.doneAt||null});
+    n++;
+  });
+  bm(n+'件を読み込みました');
+};
+
+// ---- 全削除（確認つき。他の端末にも削除として反映される） ----
+$('#da').onclick=function(){
+  var n=Object.keys(S.tasks).length;
+  if(!n){bm('削除するタスクがありません');return}
+  $('#dn').textContent='完了済み・保留中も含む全'+n+'件を削除します。よろしいですか？ ';
+  $('#dc').style.display='inline';$('#da').style.display='none';
+};
+function endDel(){$('#dc').style.display='none';$('#da').style.display=''}
+$('#dx').onclick=endDel;
+$('#dy').onclick=function(){
+  var now=Date.now(),n=Object.keys(S.tasks).length;
+  Object.keys(S.tasks).forEach(function(id){S.deleted[id]=now});
+  S.tasks={};openId=null;
+  touch();render();endDel();bm(n+'件を削除しました');
+};
+
+// ---- boot ----
+function init(){
+  finishLogin();loadLocal();render();status();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+  if(!errText)sync();
+  setInterval(function(){if(!document.hidden)sync()},60000);
+  // 画面に戻ったとき・電波が戻ったとき・画面を離れるときに同期する
+  document.addEventListener('visibilitychange',function(){if(!document.hidden||S.dirty)sync()});
+  window.addEventListener('online',sync);
+  window.addEventListener('offline',status);
+}
+// 編集画面を開いているTODO以外の場所をクリックしたら閉じる。
+// クリック先の操作（チェック・別TODOを開く等）が終わってから閉じ、その間に開く行が変わっていたら何もしない
+document.addEventListener('click',function(e){
+  if(!openId)return;
+  if(e.target.closest&&e.target.closest('.row.open'))return;
+  var was=openId;
+  setTimeout(function(){
+    if(openId!==was)return;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    openId=null;render();
+  },0);
+},true);
+document.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){cols=+b.dataset.c;try{localStorage.setItem('todo_cols',cols)}catch(e){}applyCols()}});
+applyCols();
+init();
+})();
+</script>
+</body>
+</html>
