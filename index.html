@@ -133,6 +133,8 @@ var $=function(s){return document.querySelector(s)};
 var DEFAULT_CLIENT_ID='';
 var SCOPE='https://www.googleapis.com/auth/drive.appdata', FILE_NAME='todo.json';
 var KEY='todo_state_v2', CIDK='todo_client_id', TOK='todo_token', STK='todo_oauth_state';
+// AUTO: 値があれば認証の自動更新を止める（'wait'=更新に失敗または途中, 'off'=ログアウト済み）。手動ログインで解除
+var AUTO='todo_auto_renew', HINT='todo_login_hint', VIEW='todo_view';
 var API='https://www.googleapis.com/drive/v3/files', UP='https://www.googleapis.com/upload/drive/v3/files';
 // tasks: IDごとのタスク, deleted: 削除の記録, dirty: 未同期の変更あり, lastMod: 最後に取り込んだDriveファイルの更新時刻
 var S={tasks:{},deleted:{},dirty:false,lastMod:null,lastSync:0};
@@ -153,20 +155,62 @@ function token(){
   try{var t=JSON.parse(get(TOK)||'null');if(t&&t.exp>Date.now())return t.v}catch(e){}
   return null;
 }
-function login(){
+function login(auto){
   if(!clientId()){openSettings();return}
   if(navigator.onLine===false){status();return}
-  var st=uid()+uid();
+  var st=(auto?'auto-':'')+uid()+uid();
   if(!put(STK,st)){errText='この端末に保存できないため、ログインできません';status();return}
-  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:clientId(),redirect_uri:redirectUri(),response_type:'token',scope:SCOPE,state:st,include_granted_scopes:'true'});
+  var q={client_id:clientId(),redirect_uri:redirectUri(),response_type:'token',scope:SCOPE,state:st,include_granted_scopes:'true'};
+  if(get(HINT))q.login_hint=get(HINT);
+  if(auto)q.prompt='none';
+  var url='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams(q);
+  if(auto)location.replace(url);else location.href=url;
+}
+// 認証が切れていたら、操作の邪魔にならないときに確認画面なしで取り直す。
+// 失敗したり戻って来られなかったりしたら、手動でログインするまで自動更新を止める（繰り返し移動するのを防ぐ）
+var lastInput=0, renewing=false;
+['pointerdown','keydown','input'].forEach(function(n){document.addEventListener(n,function(){lastInput=Date.now()},true)});
+function canRenew(){
+  var ae=document.activeElement;
+  return !!clientId()&&!token()&&!get(AUTO)&&S.lastSync>0&&!busy&&!saveFailed&&!document.hidden&&navigator.onLine!==false
+    &&!openId&&!$('#nt').value&&!$('#nd').value&&$('#bp').style.display==='none'&&$('#cp').style.display==='none'
+    &&!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='checkbox')&&Date.now()-lastInput>15000;
+}
+async function autoRenew(){
+  if(renewing||!canRenew())return;
+  renewing=true;
+  var c=new AbortController(),k=setTimeout(function(){c.abort()},5000);
+  try{
+    // 「オンライン」でも実際はつながらないことがあるので、Googleに届くか先に確かめる
+    await fetch('https://accounts.google.com/generate_204',{mode:'no-cors',cache:'no-store',credentials:'omit',signal:c.signal});
+    if(canRenew()&&put(AUTO,'wait')){
+      try{sessionStorage.setItem(VIEW,JSON.stringify({f:filter,s:sort,y:scrollY}))}catch(e){}
+      $('#st').textContent='Googleの認証を更新中…';
+      login(true);
+    }
+  }catch(e){}
+  clearTimeout(k);renewing=false;
+}
+function restoreView(){
+  try{
+    var v=JSON.parse(sessionStorage.getItem(VIEW)||'null');sessionStorage.removeItem(VIEW);
+    if(!v)return;
+    [['f',v.f],['s',v.s]].forEach(function(x){var b=$('[data-'+x[0]+'="'+x[1]+'"]');if(b)b.click()});
+    scrollTo(0,v.y||0);
+  }catch(e){}
+}
+// 複数のGoogleアカウントがあっても自動更新できるよう、使っているアカウントを端末に覚えておく
+async function rememberAccount(){
+  if(get(HINT))return;
+  try{var j=await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');if(token()&&j.user&&j.user.emailAddress)put(HINT,j.user.emailAddress)}catch(e){}
 }
 function finishLogin(){
   var p=new URLSearchParams(location.hash.slice(1));
   if(!p.get('state'))return;
-  var ok=p.get('state')===get(STK);put(STK,null);
+  var ok=p.get('state')===get(STK),auto=p.get('state').indexOf('auto-')===0;put(STK,null);
   history.replaceState(null,'',location.pathname);
-  if(ok&&p.get('access_token'))put(TOK,JSON.stringify({v:p.get('access_token'),exp:Date.now()+((+p.get('expires_in')||3600)-60)*1000}));
-  else errText='ログインできませんでした'+(p.get('error')?'（'+p.get('error')+'）':'');
+  if(ok&&p.get('access_token')){put(TOK,JSON.stringify({v:p.get('access_token'),exp:Date.now()+((+p.get('expires_in')||3600)-60)*1000}));put(AUTO,null)}
+  else if(!auto)errText='ログインできませんでした'+(p.get('error')?'（'+p.get('error')+'）':'');
 }
 
 // ---- 状態表示 ----
@@ -231,7 +275,7 @@ function merge(rem){
 }
 async function sync(){
   if(busy){again=true;return}
-  if(!clientId()||!token()||navigator.onLine===false){status();return}
+  if(!clientId()||!token()||navigator.onLine===false){status();autoRenew();return}
   busy=true;errText='';status();
   try{
     var f=(await findFile())[0];
@@ -247,6 +291,7 @@ async function sync(){
       if(ver===v)S.dirty=false;
     }
     S.lastSync=Date.now();
+    await rememberAccount();
   }catch(e){
     if(!(e&&e.login))errText=e instanceof TypeError||(e&&e.name==='AbortError')?'通信できませんでした。後で自動的に再試行します':(e&&e.message)||String(e);
   }
@@ -420,10 +465,10 @@ $('#sy').onclick=function(){if(clientId()&&token())sync();else login()};
 function openSettings(){$('#cid').value=clientId();$('#ru').textContent=redirectUri();$('#cp').style.display='block'}
 $('#cf').onclick=function(){if($('#cp').style.display==='block')$('#cp').style.display='none';else openSettings()};
 $('#cs').onclick=function(){
-  put(CIDK,$('#cid').value.trim()||null);put(TOK,null);errText='';
+  put(CIDK,$('#cid').value.trim()||null);put(TOK,null);put(HINT,null);put(AUTO,'off');errText='';
   $('#cm').textContent='保存しました';status();
 };
-$('#lo').onclick=function(){put(TOK,null);$('#cm').textContent='ログアウトしました（タスクはこの端末に残ります）';status()};
+$('#lo').onclick=function(){put(TOK,null);put(HINT,null);put(AUTO,'off');$('#cm').textContent='ログアウトしました（タスクはこの端末に残ります）';status()};
 
 // ---- backup ----
 function bm(t){$('#bm').textContent=t}
@@ -475,13 +520,13 @@ $('#dy').onclick=function(){
 
 // ---- boot ----
 function init(){
-  finishLogin();loadLocal();render();status();
+  finishLogin();loadLocal();render();restoreView();status();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if(!errText)sync();
   setInterval(function(){if(!document.hidden){checkDay();sync()}},60000);
   // 画面に戻ったとき・電波が戻ったとき・画面を離れるときに同期する
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkDay();if(!document.hidden||S.dirty)sync()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){lastInput=0;checkDay()}if(!document.hidden||S.dirty)sync()});
   window.addEventListener('online',sync);
   window.addEventListener('offline',status);
 }
